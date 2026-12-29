@@ -7,7 +7,7 @@ import os
 TOKEN = os.getenv("TOKEN") or "ใส่โทเคนสำรอง"
 
 # ใช้ path เต็ม (แก้ตามเครื่องคุณ)
-EXCEL_FILE = r"C:/python folder/bot/name.xlsx"
+EXCEL_FILE = "name.xlsx"
 NAME_COLUMN = "ชื่อ"
 
 # ================== ฟังก์ชันจัดการ Excel ==================
