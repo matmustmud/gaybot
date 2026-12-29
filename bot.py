@@ -51,9 +51,9 @@ def add_name_to_sheet(name: str):
 
 def remove_name_from_sheet(name: str):
     sheet = get_sheet()
-    names = sheet.col_values(1)
+    names = sheet.col_values(3)
     
-    for i, n in enumerate(names, start=1):
+    for i, n in enumerate(names, start=3):
         if n.strip().lower() == name.strip().lower():
             sheet.delete_rows(i)
             return True
