@@ -87,7 +87,7 @@ async def check_name(ctx, *, name: str = None):
     name = name.strip()
 
     if name.lower() in good_people:
-        await ctx.send(f"**{name}** เป็นคนดี ✅")
+        await ctx.send(f"**{name}** ไอนี่เป็นเก")
     else:
         await ctx.send("ไม่มีในรายชื่อ")
 
@@ -104,7 +104,7 @@ async def add_name(ctx, *, name: str = None):
 
     if success:
         good_people.add(name.lower())
-        await ctx.send(f"เพิ่ม **{name}** เข้าไปในรายชื่อคนดีเรียบร้อยแล้ว ✅")
+        await ctx.send(f"เพิ่ม **{name}** เข้าไปในรายชื่อคนเป็นเกเรียบร้อยแล้ว ✅")
     else:
         await ctx.send(f"**{name}** มีอยู่ในรายชื่อแล้ว")
 
@@ -122,7 +122,7 @@ async def remove_name(ctx, *, name: str = None):
 
     if success:
         good_people.discard(name.lower())
-        await ctx.send(f"ลบ **{name}** ออกจากรายชื่อคนดีเรียบร้อยแล้ว ❌")
+        await ctx.send(f"ลบ **{name}** ลาออกจากการเป็นเก")
     else:
         await ctx.send(f"ไม่พบ **{name}** ในรายชื่อ")
 
