@@ -1,75 +1,67 @@
 import discord
 from discord.ext import commands
-import pandas as pd
+import gspread
+import google.oauth2.service_account import Credentials
 import os
 
 # ================== ตั้งค่า ==================
-TOKEN = os.getenv("TOKEN") or "ใส่โทเคนสำรอง"
+TOKEN = os.getenv("TOKEN")
 
 # ใช้ path เต็ม (แก้ตามเครื่องคุณ)
-EXCEL_FILE = "name.xlsx"
-NAME_COLUMN = "ชื่อ"
+SHEET_ID = "19AWkAJ59gTRYIyMDeP679fk6j7wGJE0x_OpYtft6tDk/edit?gid=381197303#gid=381197303"
+
+SHEET_NAME = "ห้ามปล่อยเช่า by เจ้าหนมปัง 🍞"
+CREDENTIALS_FILE = "credentials.json"
 
 # ================== ฟังก์ชันจัดการ Excel ==================
-def ensure_excel_exists():
-    if not os.path.exists(EXCEL_FILE):
-        df = pd.DataFrame(columns=[NAME_COLUMN])
-        df.to_excel(EXCEL_FILE, index=False)
-        print("สร้างไฟล์ Excel ใหม่เรียบร้อย")
+def get_sheet():
+    scopes = [
+        "https://www.googleapis.com/auth/spreadsheets",
+        "https://www.googleapis.com/auth/drive"
+    ]
+    creds = Credentials.from_service_account_file(CREDENTIALS_FILE, scopes=scopes)
+    client = gspread.authorize(creds)
+    sheet = client.open_by_key(SHEET_ID).worksheet(SHEET_NAME)
+    return sheet
 
 def load_good_people():
-    ensure_excel_exists()
     try:
-        df = pd.read_excel(EXCEL_FILE)
-        if NAME_COLUMN in df.columns:
-            names = df[NAME_COLUMN].dropna().astype(str).str.strip().tolist()
-        else:
-            names = df.iloc[:, 0].dropna().astype(str).str.strip().tolist()
-        return set(name.lower() for name in names)
+        sheet = get_sheet()
+        names = sheet.col_values(3)  # อ่านคอลัมน์ A
+        # ตัดหัวตารางออก
+        if names and names[0].strip() == "ชื่อ นามสกุล":
+            names = names[3:]
+        return set(name.strip().lower() for name in names if name.strip())
     except Exception as e:
-        print(f"โหลด Excel ไม่ได้: {e}")
+        print(f"โหลด Google Sheets ไม่ได้: {e}")
         return set()
 
-def save_name_to_excel(name: str):
-    ensure_excel_exists()
-    df = pd.read_excel(EXCEL_FILE)
-
-    if NAME_COLUMN not in df.columns:
-        df = pd.DataFrame(columns=[NAME_COLUMN])
-
-    name = name.strip()
-    existing = df[NAME_COLUMN].astype(str).str.strip().str.lower().tolist()
-
-    if name.lower() in existing:
-        return False  # มีอยู่แล้ว
-
-    new_row = pd.DataFrame({NAME_COLUMN: [name]})
-    df = pd.concat([df, new_row], ignore_index=True)
-    df.to_excel(EXCEL_FILE, index=False)
+def add_name_to_sheet(name: str):
+    sheet = get_sheet()
+    existing = [n.strip().lower() for n in sheet.col_values(1)]
+    
+    if name.strip().lower() in existing:
+        return False
+    
+    sheet.append_row([name.strip()])
     return True
 
-def remove_name_from_excel(name: str):
-    ensure_excel_exists()
-    df = pd.read_excel(EXCEL_FILE)
-
-    if NAME_COLUMN not in df.columns:
-        return False
-
-    original_len = len(df)
-    df = df[df[NAME_COLUMN].astype(str).str.strip().str.lower() != name.strip().lower()]
-
-    if len(df) < original_len:
-        df.to_excel(EXCEL_FILE, index=False)
-        return True
+def remove_name_from_sheet(name: str):
+    sheet = get_sheet()
+    names = sheet.col_values(1)
+    
+    for i, n in enumerate(names, start=1):
+        if n.strip().lower() == name.strip().lower():
+            sheet.delete_rows(i)
+            return True
     return False
-
 # โหลดรายชื่อตอนเริ่มต้น
 good_people = load_good_people()
 
 # ================== ตั้งค่าบอท ==================
 intents = discord.Intents.default()
 intents.message_content = True
-bot = commands.Bot(command_prefix="!", intents=intents)
+bot = commands.Bot(command_prefix="/", ephemeral=True)
 
 @bot.event
 async def on_ready():
@@ -79,9 +71,9 @@ async def on_ready():
 # ========== คำสั่งเช็คชื่อ ==========
 @bot.command(name="check")
 async def check_name(ctx, *, name: str = None):
-    """เช็คว่าคนนี้เป็นคนดีหรือไม่ เช่น !check สมชาย"""
+    """เช็คว่าคนนี้เป็นคนดีหรือไม่ เช่น /check สมชาย"""
     if not name:
-        await ctx.send("กรุณาระบุชื่อด้วย เช่น `!check สมชาย`")
+        await ctx.send("กรุณาระบุชื่อด้วย เช่น `/check สมชาย`")
         return
 
     name = name.strip()
@@ -94,9 +86,8 @@ async def check_name(ctx, *, name: str = None):
 # ========== คำสั่งเพิ่มชื่อ ==========
 @bot.command(name="add")
 async def add_name(ctx, *, name: str = None):
-    """เพิ่มชื่อลงรายชื่อคนดี เช่น !add สมชาย"""
     if not name:
-        await ctx.send("กรุณาระบุชื่อด้วย เช่น `!add สมชาย`")
+        await ctx.send("กรุณาระบุชื่อด้วย เช่น `/add สมชาย`")
         return
 
     name = name.strip()
@@ -112,13 +103,12 @@ async def add_name(ctx, *, name: str = None):
 @bot.command(name="remove")
 @commands.has_permissions(administrator=True)  # จำกัดให้แอดมิน (เอาออกได้ถ้าต้องการ)
 async def remove_name(ctx, *, name: str = None):
-    """ลบชื่อออกจากรายชื่อคนดี เช่น !remove สมชาย"""
     if not name:
-        await ctx.send("กรุณาระบุชื่อด้วย เช่น `!remove สมชาย`")
+        await ctx.send("กรุณาระบุชื่อด้วย เช่น `/remove สมชาย`")
         return
 
     name = name.strip()
-    success = remove_name_from_excel(name)
+    success = remove_name_from_sheet(name)
 
     if success:
         good_people.discard(name.lower())
@@ -129,7 +119,7 @@ async def remove_name(ctx, *, name: str = None):
 # ========== คำสั่งดูรายชื่อ ==========
 @bot.command(name="list")
 async def list_names(ctx):
-    """แสดงรายชื่อคนดีทั้งหมด"""
+   
     if not good_people:
         await ctx.send("ยังไม่มีรายชื่อคนดีเลย")
         return
@@ -149,15 +139,5 @@ async def reload_names(ctx):
     global good_people
     good_people = load_good_people()
     await ctx.send(f"รีโหลดรายชื่อเรียบร้อยแล้ว (มี {len(good_people)} คน)")
-
-# จัดการ error
-@check_name.error
-@add_name.error
-@remove_name.error
-async def command_error(ctx, error):
-    if isinstance(error, commands.MissingRequiredArgument):
-        await ctx.send("กรุณาระบุชื่อด้วยนะ")
-    elif isinstance(error, commands.MissingPermissions):
-        await ctx.send("คุณไม่มีสิทธิ์ใช้คำสั่งนี้")
 
 bot.run(TOKEN)
