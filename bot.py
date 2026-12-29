@@ -43,7 +43,7 @@ def load_good_people():
 
 def add_name_to_sheet(name: str):
     sheet = get_sheet()
-    existing = [n.strip().lower() for n in sheet.col_values(3)[2:]
+    existing = [n.strip().lower() for n in sheet.col_values(3)[2:]]
     
     if name.strip().lower() in existing:
         return False
